@@ -140,6 +140,16 @@ try {
         try { Check "Modus ${m}: Junction statt Ordner -> keine Loeschung" ((Dels (Build-Plan $t).Plan) -eq 0) }
         finally { [IO.Directory]::Delete("$($t.A)\sub") }
     }
+
+    # --- Ziel knapp unter 260 Zeichen: Zwischendatei darf den Pfad nicht zu lang machen
+    $lang = Join-Path $base 'lang'; [void][IO.Directory]::CreateDirectory($lang)
+    $quelle = Join-Path $lang 'q.txt'; Put $quelle 'inhalt'
+    $name = 'x' * (255 - $lang.Length - 1) + '.txt'
+    $ziel = Join-Path $lang $name
+    $fehler = $null
+    try { Copy-One $quelle $ziel } catch { $fehler = $_.Exception.Message }
+    Check "Ziel mit $($ziel.Length) Zeichen -> kopiert ($fehler)" ($null -eq $fehler -and (Test-Path -LiteralPath $ziel))
+    Check 'Keine Zwischendatei uebrig' (@(Get-ChildItem -LiteralPath $lang -Filter '*.dirtoy-tmp').Count -eq 0)
 } finally {
     try { [IO.Directory]::Delete($base, $true) } catch { Write-Host "Testordner nicht entfernt: $base" }
 }

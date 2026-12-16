@@ -22,7 +22,7 @@ trap {
     }
     exit 1
 }
-$script:version = '2.0.2'
+$script:version = '2.0.3'
 $script:bulk = $false
 $script:tmpSuffix = '.dirtoy-tmp'
 $script:pumpMs = 150
@@ -328,7 +328,10 @@ function Copy-One($src, $dst) {
     if (-not (Test-Path -LiteralPath $dir)) { New-Item -ItemType Directory -Force -Path $dir | Out-Null }
     # Sicher kopieren: erst in eine Zwischendatei schreiben, erst wenn sie komplett ist an die Stelle des Ziels setzen.
     # Bei Abbruch/Absturz bleibt das Original im Ziel unveraendert.
-    $tmp = $dst + $script:tmpSuffix
+    # Kurzer Zwischenname im selben Ordner statt <Name>.dirtoy-tmp: sonst wird ein Pfad knapp unter 260 Zeichen
+    # durch die Endung zu lang und Windows meldet "Ein Teil des Pfades konnte nicht gefunden werden".
+    # Reste nach Absturz raeumt Scan ueber die Endung auf.
+    $tmp = [System.IO.Path]::Combine($dir, '~dt' + [Guid]::NewGuid().ToString('N').Substring(0, 8) + $script:tmpSuffix)
     $in = $null; $out = $null; $ok = $false
     try {
         $in = New-Object System.IO.FileStream($src, 'Open', 'Read', 'ReadWrite')
