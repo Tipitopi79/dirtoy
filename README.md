@@ -3,7 +3,7 @@
 Grafisches Tool für Windows, das zwei Ordner synchron hält – inspiriert von SyncToy.
 Geschrieben in PowerShell (WPF), ohne Installation lauffähig.
 
-![Version](https://img.shields.io/badge/version-2.0.2-blue) ![Lizenz](https://img.shields.io/badge/lizenz-MIT-green)
+![Version](https://img.shields.io/badge/version-2.0.4-blue) ![Lizenz](https://img.shields.io/badge/lizenz-MIT-green)
 
 | Dunkel | Hell |
 |---|---|
@@ -72,7 +72,8 @@ Bitte unbedingt beachten:
 
 Der Code liegt in `src\core` (Sync, ohne Oberfläche) und `src\gui`. `build.ps1` fügt alles zu `DirToy.ps1` zusammen, nur diese Datei wird ausgeliefert.
 Tests in `tests\`: `test-kern.ps1`, `test-update.ps1` und `test-loeschen.ps1` laufen ohne Fenster, die Python-Tests bedienen das echte Fenster (dabei nicht tippen).
-Release: Version in `src\core\01-start.ps1` setzen, `build.ps1`, `tools\signieren.ps1`, `DirToy.ps1` und `DirToy.ps1.sig` committen, Tag `vX.Y.Z` pushen.
+`python tests\alle.py` startet alle Tests nacheinander (etwa 30 Minuten) und zeigt je Test nur das Ergebnis. Dazu gehören `test-echt.py` (Zeitplan im Aufgabenplaner, Update über einen lokalen Test-Server) und `test-netz.py` (Ziel verschwindet mitten im Lauf).
+Release: Version in `src\core\01-start.ps1` setzen, `build.ps1`, `tools\signieren.ps1`, `DirToy.ps1` und `DirToy.ps1.sig` committen, Tag `vX.Y.Z` pushen. Danach prüft `python tests\test-github.py`, ob sich das vorige Release über GitHub auf das neue aktualisiert.
 
 ## Lizenz
 

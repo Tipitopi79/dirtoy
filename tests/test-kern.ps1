@@ -3,7 +3,7 @@
 $base = Join-Path ([IO.Path]::GetTempPath()) ('dirtoy-test-' + [guid]::NewGuid().ToString('N'))
 $env:DIRTOY_DATA = Join-Path $base 'daten'
 [void](New-Item -ItemType Directory -Force -Path $env:DIRTOY_DATA)
-. (Join-Path (Split-Path $PSScriptRoot) 'DirToy.ps1') -NoGui
+. $(if ($env:DIRTOY_TEST_PS1) { $env:DIRTOY_TEST_PS1 } else { Join-Path (Split-Path $PSScriptRoot) 'DirToy.ps1' }) -NoGui   # anderes Programm: DIRTOY_TEST_PS1
 
 $script:fails = 0; $script:nr = 0
 function Check([string]$name, [bool]$cond) {
@@ -150,6 +150,29 @@ try {
     try { Copy-One $quelle $ziel } catch { $fehler = $_.Exception.Message }
     Check "Ziel mit $($ziel.Length) Zeichen -> kopiert ($fehler)" ($null -eq $fehler -and (Test-Path -LiteralPath $ziel))
     Check 'Keine Zwischendatei uebrig' (@(Get-ChildItem -LiteralPath $lang -Filter '*.dirtoy-tmp').Count -eq 0)
+
+    # --- Netz weg mitten im Kopieren: Zwischendatei laesst sich nicht aufraeumen. Der naechste Versuch derselben
+    # Datei muss sie wiederverwenden, sonst sammeln sich Reste im Ziel (je Versuch eine).
+    $netz = Join-Path $base 'netz'; [void][IO.Directory]::CreateDirectory($netz)
+    $quelle = Join-Path $base 'gross-q.bin'; [IO.File]::WriteAllBytes($quelle, (New-Object byte[] 65536))
+    $ziel = Join-Path $netz ('lange-datei-' + 'x' * 60 + '.bin')   # langer Name: Zwischenname muss trotzdem kurz sein
+    $cancelOrig = ${function:Test-Cancel}
+    function Test-Cancel { $true }   # bricht nach dem ersten Block ab
+    function Test-Path([string]$LiteralPath, [string]$Path) {   # Aufraeumen der Zwischendatei schlaegt fehl (Laufwerk weg)
+        $p = if ($LiteralPath) { $LiteralPath } else { $Path }
+        if ($p -like '*.dirtoy-tmp') { return $false }
+        return ([IO.File]::Exists($p) -or [IO.Directory]::Exists($p))
+    }
+    try {
+        foreach ($i in 1..3) { try { Copy-One $quelle $ziel } catch { } }
+        $rest = @(Get-ChildItem -LiteralPath $netz -Force | ForEach-Object Name)
+        Check "Netz weg, 3 Abbrueche -> genau 1 Zwischendatei ($($rest -join ', '))" ($rest.Count -eq 1)
+        Check 'Zwischendatei endet auf .dirtoy-tmp (Aufraeumen erkennt sie)' ($rest.Count -eq 1 -and $rest[0].EndsWith('.dirtoy-tmp'))
+        Check "Zwischenname kurz trotz langem Dateinamen ($($rest[0].Length) Zeichen)" ($rest.Count -eq 1 -and $rest[0].Length -le 22)
+    } finally { Remove-Item function:Test-Path; ${function:Test-Cancel} = $cancelOrig }
+    Copy-One $quelle $ziel
+    $rest = @(Get-ChildItem -LiteralPath $netz -Force | ForEach-Object Name)
+    Check "Netz wieder da: nur noch die kopierte Datei ($($rest -join ', '))" ($rest.Count -eq 1 -and $rest[0] -eq [IO.Path]::GetFileName($ziel))
 } finally {
     try { [IO.Directory]::Delete($base, $true) } catch { Write-Host "Testordner nicht entfernt: $base" }
 }

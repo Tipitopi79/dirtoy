@@ -1,13 +1,19 @@
 ﻿# ---------------------------------------------------------------- Plan ausführen
+# Zwischendatei: kurzer Name im selben Ordner statt <Name>.dirtoy-tmp, sonst wird ein Pfad knapp unter 260 Zeichen
+# durch die Endung zu lang ("Ein Teil des Pfades konnte nicht gefunden werden"). Der Name ist fest je Zieldatei:
+# bleibt eine Zwischendatei liegen (z. B. Netz weg), nimmt der naechste Versuch dieselbe und es sammelt sich nichts an.
+function Get-TmpPath([string]$dst) {
+    $sha = New-Object System.Security.Cryptography.SHA256CryptoServiceProvider   # FIPS-tauglich
+    try { $h = $sha.ComputeHash([System.Text.Encoding]::UTF8.GetBytes([System.IO.Path]::GetFileName($dst).ToLowerInvariant())) } finally { $sha.Dispose() }
+    $hex = -join ($h[0..3] | ForEach-Object { $_.ToString('x2') })
+    return [System.IO.Path]::Combine([System.IO.Path]::GetDirectoryName($dst), '~dt' + $hex + '.dirtoy-tmp')
+}
 function Copy-One($src, $dst) {
     $dir = [System.IO.Path]::GetDirectoryName($dst)
     if (-not (Test-Path -LiteralPath $dir)) { New-Item -ItemType Directory -Force -Path $dir | Out-Null }
     # Sicher kopieren: erst in eine Zwischendatei schreiben, erst wenn sie komplett ist an die Stelle des Ziels setzen.
     # Bei Abbruch/Absturz bleibt das Original im Ziel unveraendert.
-    # Kurzer Zwischenname im selben Ordner statt <Name>.dirtoy-tmp: sonst wird ein Pfad knapp unter 260 Zeichen
-    # durch die Endung zu lang und Windows meldet "Ein Teil des Pfades konnte nicht gefunden werden".
-    # Reste nach Absturz raeumt Scan ueber die Endung auf.
-    $tmp = [System.IO.Path]::Combine($dir, '~dt' + [Guid]::NewGuid().ToString('N').Substring(0, 8) + $script:tmpSuffix)
+    $tmp = Get-TmpPath $dst
     $in = $null; $out = $null; $ok = $false
     try {
         $in = New-Object System.IO.FileStream($src, 'Open', 'Read', 'ReadWrite')
