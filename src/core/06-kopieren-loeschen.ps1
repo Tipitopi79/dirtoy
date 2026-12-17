@@ -17,7 +17,11 @@ function Copy-One($src, $dst) {
     $in = $null; $out = $null; $ok = $false
     try {
         $in = New-Object System.IO.FileStream($src, 'Open', 'Read', 'ReadWrite')
-        $out = New-Object System.IO.FileStream($tmp, 'Create', 'Write', 'None')
+        # Rest eines abgebrochenen Laufs zuerst loeschen (bei einer untergeschobenen Verknuepfung nur den Link, nie das
+        # Ziel), dann strikt neu anlegen: nie in eine vorhandene oder fremde Datei schreiben. Haelt ein anderer Lauf
+        # sie gerade offen, scheitert das Loeschen -> Fehler im Protokoll, naechster Lauf versucht es erneut.
+        [System.IO.File]::Delete($tmp)
+        $out = New-Object System.IO.FileStream($tmp, 'CreateNew', 'Write', 'None')
         if (-not $script:copyBuf) { $script:copyBuf = New-Object byte[] (4MB) }
         $total = $in.Length; $done = 0; $last = [Environment]::TickCount
         while (($n = $in.Read($script:copyBuf, 0, $script:copyBuf.Length)) -gt 0) {

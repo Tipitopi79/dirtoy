@@ -173,6 +173,21 @@ try {
     Copy-One $quelle $ziel
     $rest = @(Get-ChildItem -LiteralPath $netz -Force | ForEach-Object Name)
     Check "Netz wieder da: nur noch die kopierte Datei ($($rest -join ', '))" ($rest.Count -eq 1 -and $rest[0] -eq [IO.Path]::GetFileName($ziel))
+
+    # --- Untergeschobene Verknuepfung unter dem Zwischennamen: darf nie die verknuepfte Datei ueberschreiben
+    $opfer = Join-Path $base 'opfer.txt'; [IO.File]::WriteAllText($opfer, 'bleibt so')
+    $ziel2 = Join-Path $netz 'neu.bin'
+    $leer = Join-Path $base 'leerprobe'; [void][IO.Directory]::CreateDirectory($leer)   # Zwischenname ermitteln: abbrechen, Rest bleibt liegen
+    function Test-Cancel { $true }
+    function Test-Path([string]$LiteralPath, [string]$Path) { $p = if ($LiteralPath) { $LiteralPath } else { $Path }; if ($p -like '*.dirtoy-tmp') { return $false }; return ([IO.File]::Exists($p) -or [IO.Directory]::Exists($p)) }
+    try { try { Copy-One $quelle (Join-Path $leer 'neu.bin') } catch { } } finally { Remove-Item function:Test-Path; ${function:Test-Cancel} = $cancelOrig }
+    $tmpName = @(Get-ChildItem -LiteralPath $leer -Filter '*.dirtoy-tmp' | ForEach-Object Name)
+    if ($tmpName.Count -eq 1) {
+        [void](New-Item -ItemType HardLink -Path (Join-Path $netz $tmpName[0]) -Target $opfer)
+        $fehler = $null; try { Copy-One $quelle $ziel2 } catch { $fehler = $_.Exception.Message }
+        Check "Verknuepfung als Zwischendatei: verknuepfte Datei unveraendert ($fehler)" ([IO.File]::ReadAllText($opfer) -eq 'bleibt so')
+        Check 'Verknuepfung als Zwischendatei: Ziel trotzdem richtig kopiert' ([IO.File]::Exists($ziel2) -and (Get-Item -LiteralPath $ziel2).Length -eq 65536)
+    } else { Check "Zwischenname ermittelbar ($($tmpName -join ', '))" $false }
 } finally {
     try { [IO.Directory]::Delete($base, $true) } catch { Write-Host "Testordner nicht entfernt: $base" }
 }
