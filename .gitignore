@@ -6,3 +6,4 @@ SyncTool-Daten/
 *.alt
 *.tmp
 *.defekt-*
+__pycache__/
